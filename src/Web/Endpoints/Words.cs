@@ -17,7 +17,8 @@ public record WordRequest(
     IReadOnlyList<ExampleDto>? Examples = null,
     string? Note = null,
     string? AudioUrl = null,
-    IReadOnlyList<string>? Tags = null);
+    IReadOnlyList<string>? Tags = null,
+    WordSource Source = WordSource.Manual);
 
 public class Words : IEndpointGroup
 {
@@ -61,7 +62,7 @@ public class Words : IEndpointGroup
     public static async Task<Created<Guid>> CreateWord(ISender sender, WordRequest request)
     {
         var id = await sender.Send(new CreateWordCommand(
-            request.Term, request.Meaning, request.PartOfSpeech, request.Ipa, request.Examples, request.Note, request.AudioUrl, request.Tags));
+            request.Term, request.Meaning, request.PartOfSpeech, request.Ipa, request.Examples, request.Note, request.AudioUrl, request.Tags, request.Source));
         return TypedResults.Created($"/api/{nameof(Words)}/{id}", id);
     }
 

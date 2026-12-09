@@ -26,6 +26,14 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse> : IPipelineBehavio
 
             throw;
         }
+        catch (Exceptions.ExternalServiceException ex)
+        {
+            // Dịch vụ ngoài lỗi / hết hạn mức / chưa cấu hình → 503. Sự cố vận hành, không phải bug: Warning, không kèm stack trace.
+            _logger.LogWarning("AppEng Request: {Name} failed, external service {Service} unavailable: {Message} ({Inner})",
+                typeof(TRequest).Name, ex.Service, ex.Message, ex.InnerException?.Message);
+
+            throw;
+        }
         catch (Exception ex)
         {
             var requestName = typeof(TRequest).Name;

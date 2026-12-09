@@ -37,6 +37,8 @@ public static class DependencyInjection
         });
 
         builder.Services.AddCors();
+
+        builder.Services.AddLanguageRateLimit(builder.Configuration);
     }
 
     public static void AddKeyVaultIfConfigured(this IHostApplicationBuilder builder)

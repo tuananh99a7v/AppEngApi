@@ -13,9 +13,13 @@ public record CreateWordCommand(
     IReadOnlyList<ExampleDto>? Examples = null,
     string? Note = null,
     string? AudioUrl = null,
-    IReadOnlyList<string>? Tags = null) : IRequest<Guid>, IWordInput;
+    IReadOnlyList<string>? Tags = null,
+    WordSource Source = WordSource.Manual) : IRequest<Guid>, IWordInput;
 
-public class CreateWordCommandValidator : WordInputValidator<CreateWordCommand>;
+public class CreateWordCommandValidator : WordInputValidator<CreateWordCommand>
+{
+    public CreateWordCommandValidator() => RuleFor(x => x.Source).IsInEnum();
+}
 
 public class CreateWordCommandHandler(IApplicationDbContext db, TimeProvider time) : IRequestHandler<CreateWordCommand, Guid>
 {
@@ -23,7 +27,7 @@ public class CreateWordCommandHandler(IApplicationDbContext db, TimeProvider tim
     {
         await DuplicateWordCheck.EnsureUniqueAsync(db, request, null, cancellationToken);
 
-        var word = new Word { Source = WordSource.Manual };
+        var word = new Word { Source = request.Source };
         word.ApplyInput(request);
 
         foreach (var tag in await TagResolver.ResolveAsync(db, request.Tags, cancellationToken))

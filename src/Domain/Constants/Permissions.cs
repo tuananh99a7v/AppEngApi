@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 
 namespace AppEng.Domain.Constants;
 
@@ -32,6 +32,12 @@ public static class Permissions
         public const string Create = "Vocabulary.Create";
         public const string Update = "Vocabulary.Update";
         public const string Delete = "Vocabulary.Delete";
+    }
+
+    /// <summary>Tra từ điển, dịch, kiểm tra ngữ pháp và làm bài tập (gọi dịch vụ bên ngoài).</summary>
+    public static class Language
+    {
+        public const string Use = "Language.Use";
     }
 
     private static readonly Lazy<IReadOnlyList<string>> _all = new(() => typeof(Permissions)

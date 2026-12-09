@@ -1,4 +1,4 @@
-using AppEng.Domain.Constants;
+﻿using AppEng.Domain.Constants;
 using AppEng.Infrastructure.Identity;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
@@ -42,8 +42,8 @@ public class ApplicationDbContextInitialiser
     private static readonly Dictionary<string, string[]> DefaultRolePermissions = new()
     {
         // Mỗi người tự quản lý kho từ của mình nên Learner có đủ quyền trên từ vựng (dữ liệu luôn lọc theo user).
-        [Roles.ContentEditor] = [Permissions.Vocabulary.View, Permissions.Vocabulary.Create, Permissions.Vocabulary.Update, Permissions.Vocabulary.Delete],
-        [Roles.Learner] = [Permissions.Vocabulary.View, Permissions.Vocabulary.Create, Permissions.Vocabulary.Update, Permissions.Vocabulary.Delete],
+        [Roles.ContentEditor] = [Permissions.Vocabulary.View, Permissions.Vocabulary.Create, Permissions.Vocabulary.Update, Permissions.Vocabulary.Delete, Permissions.Language.Use],
+        [Roles.Learner] = [Permissions.Vocabulary.View, Permissions.Vocabulary.Create, Permissions.Vocabulary.Update, Permissions.Vocabulary.Delete, Permissions.Language.Use],
     };
 
     private readonly ILogger<ApplicationDbContextInitialiser> _logger;

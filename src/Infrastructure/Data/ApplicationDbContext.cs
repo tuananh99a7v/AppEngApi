@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using AppEng.Application.Common.Interfaces;
 using AppEng.Domain.Common;
 using AppEng.Domain.Entities;
@@ -31,6 +31,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>, IApplica
     public DbSet<UserSettings> UserSettings => Set<UserSettings>();
 
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<Language.LookupCacheEntry> LookupCache => Set<Language.LookupCacheEntry>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

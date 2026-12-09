@@ -1,8 +1,9 @@
-using System.Text;
+﻿using System.Text;
 using AppEng.Application.Common.Interfaces;
 using AppEng.Infrastructure.Data;
 using AppEng.Infrastructure.Data.Interceptors;
 using AppEng.Infrastructure.Identity;
+using AppEng.Infrastructure.Language;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +38,8 @@ public static class DependencyInjection
         builder.Services.AddScoped<ApplicationDbContextInitialiser>();
 
         AddAuth(builder);
+
+        builder.AddLanguageServices();
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddTransient<IIdentityService, IdentityService>();

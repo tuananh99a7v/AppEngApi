@@ -35,6 +35,8 @@ app.MapScalarApiReference();
 
 app.UseExceptionHandler(options => { });
 
+app.UseRateLimiter();
+
 app.Map("/", () => Results.Redirect("/scalar"));
 
 app.MapDefaultEndpoints();

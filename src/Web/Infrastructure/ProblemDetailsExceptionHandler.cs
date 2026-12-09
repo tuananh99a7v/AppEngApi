@@ -43,6 +43,15 @@ public class ProblemDetailsExceptionHandler : IExceptionHandler
                 Type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
                 Detail = ce.Message
             }),
+            // Dịch vụ ngoài (từ điển, dịch, ngữ pháp) lỗi / hết hạn mức / chưa cấu hình.
+            ExternalServiceException ext => (StatusCodes.Status503ServiceUnavailable, new ProblemDetails
+            {
+                Status = StatusCodes.Status503ServiceUnavailable,
+                Title = "External service unavailable",
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+                Detail = ext.Message,
+                Extensions = { ["service"] = ext.Service, ["notConfigured"] = ext.NotConfigured }
+            }),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, new ProblemDetails
             {
                 Status = StatusCodes.Status401Unauthorized,
