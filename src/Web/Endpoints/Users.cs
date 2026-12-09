@@ -1,29 +1,32 @@
-﻿using AppEng.Infrastructure.Identity;
+using AppEng.Application.UserManagement;
+using AppEng.Application.UserManagement.Commands.SetUserRoles;
+using AppEng.Application.UserManagement.Queries.GetUsers;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
 
 namespace AppEng.Web.Endpoints;
+
+public record SetUserRolesRequest(IReadOnlyCollection<string> Roles);
 
 public class Users : IEndpointGroup
 {
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder.MapIdentityApi<ApplicationUser>();
+        groupBuilder.RequireAuthorization();
 
-        groupBuilder.MapPost(Logout, "logout").RequireAuthorization();
+        groupBuilder.MapGet(GetUsers);
+        groupBuilder.MapPut(SetUserRoles, "{id}/roles");
     }
 
-    [EndpointSummary("Log out")]
-    [EndpointDescription("Logs out the current user by clearing the authentication cookie.")]
-    public static async Task<Results<Ok, UnauthorizedHttpResult>> Logout(SignInManager<ApplicationUser> signInManager, [FromBody] object empty)
-    {
-        if (empty != null)
-        {
-            await signInManager.SignOutAsync();
-            return TypedResults.Ok();
-        }
+    [EndpointSummary("List users")]
+    [EndpointDescription("Requires permission Users.View.")]
+    public static async Task<Ok<IReadOnlyList<UserDto>>> GetUsers(ISender sender)
+        => TypedResults.Ok(await sender.Send(new GetUsersQuery()));
 
-        return TypedResults.Unauthorized();
+    [EndpointSummary("Set user roles")]
+    [EndpointDescription("Replaces all roles of a user. Requires permission Users.ManageRoles. Only Administrators can grant or revoke the Administrator role.")]
+    public static async Task<NoContent> SetUserRoles(ISender sender, string id, SetUserRolesRequest request)
+    {
+        await sender.Send(new SetUserRolesCommand(id, request.Roles));
+        return TypedResults.NoContent();
     }
 }

@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.Logging;
+using AppEng.Application.Common.Security;
+using Microsoft.Extensions.Logging;
 
 namespace AppEng.Application.Common.Behaviours;
 
@@ -22,7 +23,7 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse> : IPipelineBehavio
         {
             var requestName = typeof(TRequest).Name;
 
-            _logger.LogError(ex, "AppEng Request: Unhandled Exception for Request {Name} {@Request}", requestName, request);
+            _logger.LogError(ex, "AppEng Request: Unhandled Exception for Request {Name} {@Request}", requestName, request is ISensitiveRequest ? "[redacted]" : (object)request);
 
             throw;
         }

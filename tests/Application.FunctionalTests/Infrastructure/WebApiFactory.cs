@@ -12,7 +12,8 @@ public class WebApiFactory(string connectionString) : WebApplicationFactory<Prog
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder
-            .UseSetting("ConnectionStrings:AppEngDb", connectionString);
+            .UseSetting("ConnectionStrings:AppEngDb", connectionString)
+            .UseSetting("Jwt:SigningKey", "functional-tests-signing-key-0123456789abcdef");
 
         builder.ConfigureTestServices(services =>
         {

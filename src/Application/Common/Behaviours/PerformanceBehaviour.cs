@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+using AppEng.Application.Common.Security;
+using System.Diagnostics;
 using AppEng.Application.Common.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -46,7 +47,7 @@ public class PerformanceBehaviour<TRequest, TResponse> : IPipelineBehavior<TRequ
             }
 
             _logger.LogWarning("AppEng Long Running Request: {Name} ({ElapsedMilliseconds} milliseconds) {@UserId} {@UserName} {@Request}",
-                requestName, elapsedMilliseconds, userId, userName, request);
+                requestName, elapsedMilliseconds, userId, userName, request is ISensitiveRequest ? "[redacted]" : (object)request);
         }
 
         return response;

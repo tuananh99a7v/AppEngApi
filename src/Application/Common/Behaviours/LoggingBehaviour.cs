@@ -1,3 +1,4 @@
+using AppEng.Application.Common.Security;
 using AppEng.Application.Common.Interfaces;
 using Microsoft.Extensions.Logging;
 
@@ -29,7 +30,7 @@ public class LoggingBehaviour<TRequest, TResponse> : IPipelineBehavior<TRequest,
         }
 
         _logger.LogInformation("AppEng Request: {Name} {@UserId} {@UserName} {@Request}",
-            requestName, userId, userName, request);
+            requestName, userId, userName, request is ISensitiveRequest ? "[redacted]" : (object)request);
 
         return await next(request, cancellationToken);
     }
