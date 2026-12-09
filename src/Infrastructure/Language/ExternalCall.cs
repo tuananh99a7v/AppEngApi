@@ -27,10 +27,15 @@ internal static class ExternalCall
         {
             throw new ExternalServiceException(service, $"Dịch vụ {service} không phản hồi.", ex);
         }
-        // Timeout của resilience handler (Polly) — so theo tên để Infrastructure không phụ thuộc Polly.
-        catch (Exception ex) when (ex.GetType().Name == "TimeoutRejectedException")
+        // Timeout của resilience handler (Polly).
+        catch (Polly.Timeout.TimeoutRejectedException ex)
         {
             throw new ExternalServiceException(service, $"Dịch vụ {service} không phản hồi.", ex);
+        }
+        // Circuit breaker đang mở / bị rate limiter của resilience handler từ chối.
+        catch (Polly.ExecutionRejectedException ex)
+        {
+            throw new ExternalServiceException(service, $"Dịch vụ {service} tạm thời không khả dụng, thử lại sau.", ex);
         }
         catch (JsonException ex)
         {

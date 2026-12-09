@@ -57,7 +57,7 @@ public class GetPracticeExercisesQueryHandler(
             .AsNoTracking()
             .OrderByDescending(w => w.Created)
             .Take(CandidateLimit)
-            .Select(w => new Candidate(w.Id, w.Term, w.Meaning, w.Examples, w.Cards.Any(c => c.State != CardState.New)))
+            .Select(w => new Candidate(w.Id, w.Term, w.Meaning, w.PartOfSpeech, w.Examples, w.Cards.Any(c => c.State != CardState.New)))
             .ToListAsync(cancellationToken);
 
         var ordered = words
@@ -83,7 +83,7 @@ public class GetPracticeExercisesQueryHandler(
         {
             foreach (var (example, index) in Shuffled(w.Examples))
             {
-                if (WordForms.Find(w.Term, example.Text) is not { } match) continue;
+                if (WordForms.Find(w.Term, example.Text, w.PartOfSpeech) is not { } match) continue;
                 var prompt = example.Text[..match.Index] + Blank + example.Text[(match.Index + match.Length)..];
                 var answer = example.Text.Substring(match.Index, match.Length);
                 result.Add(new PracticeExerciseDto(w.Id, PracticeType.Cloze, w.Term, w.Meaning, prompt, index, answer));
@@ -134,7 +134,7 @@ public class GetPracticeExercisesQueryHandler(
     private static IEnumerable<(WordExample Example, int Index)> Shuffled(List<WordExample> examples)
         => examples.Select((e, i) => (e, i)).OrderBy(_ => Random.Shared.Next());
 
-    private sealed record Candidate(Guid Id, string Term, string Meaning, List<WordExample> Examples, bool Started);
+    private sealed record Candidate(Guid Id, string Term, string Meaning, PartOfSpeech PartOfSpeech, List<WordExample> Examples, bool Started);
 }
 
 /// <summary>Kết quả chấm câu tự đặt. <see cref="UsedForm"/>: dạng của từ tìm thấy trong câu.</summary>
@@ -167,7 +167,7 @@ public class CheckSentenceCommandHandler(IApplicationDbContext db, IGrammarCheck
         Guard.Against.NotFound(request.WordId, word);
 
         var sentence = request.Sentence.Trim();
-        var match = WordForms.Find(word.Term, sentence);
+        var match = WordForms.Find(word.Term, sentence, word.PartOfSpeech);
         var (issues, checkedOk) = await PracticeGrammar.TryCheckAsync(checker, sentence, logger, cancellationToken);
 
         return new SentenceCheckDto(
@@ -223,7 +223,7 @@ public class CheckTranslationCommandHandler(IApplicationDbContext db, IGrammarCh
         return new TranslationCheckDto(
             Score: PracticeScoring.Translation(similarity, issues),
             Similarity: Math.Round(similarity, 3),
-            UsesWord: WordForms.Contains(word.Term, answer),
+            UsesWord: WordForms.Contains(word.Term, answer, word.PartOfSpeech),
             Reference: reference,
             GrammarChecked: checkedOk,
             Issues: issues.ToDtos());

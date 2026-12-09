@@ -1,3 +1,4 @@
+﻿using AppEng.Domain.Enums;
 using AppEng.Domain.Language;
 using NUnit.Framework;
 using Shouldly;
@@ -29,6 +30,32 @@ public class WordFormsTests
     [TestCase("give up", "He gave me a book.")]
     [TestCase("go", "This is a good idea.")]
     public void Find_DoesNotMatchOtherWords(string term, string sentence) => WordForms.Find(term, sentence).ShouldBeNull();
+
+    [Test]
+    public void Find_PrefersExactBaseFormOverEarlierInflection()
+    {
+        // "best" đứng trước nhưng "be" mới là từ cần tìm.
+        var match = WordForms.Find("be", "The best way to be happy", PartOfSpeech.Verb);
+        match.ShouldBe((16, 2));
+    }
+
+    [TestCase("be", "The best bed.", PartOfSpeech.Verb)]
+    [TestCase("car", "I am caring for my mom.", PartOfSpeech.Noun)]
+    [TestCase("corn", "Turn at the corner.", PartOfSpeech.Noun)]
+    [TestCase("see", "Plant the seed.", PartOfSpeech.Verb)]
+    public void Find_DoesNotUseSuffixesThatDontFitPartOfSpeech(string term, string sentence, PartOfSpeech pos)
+        => WordForms.Find(term, sentence, pos).ShouldBeNull();
+
+    [TestCase("box", "Two boxes", PartOfSpeech.Noun, "boxes")]
+    [TestCase("stop", "It stopped", PartOfSpeech.Verb, "stopped")]
+    [TestCase("big", "the biggest one", PartOfSpeech.Adjective, "biggest")]
+    [TestCase("simple", "Put simply", PartOfSpeech.Adjective, "simply")]
+    public void Find_UsesSuffixesForPartOfSpeech(string term, string sentence, PartOfSpeech pos, string expected)
+    {
+        var match = WordForms.Find(term, sentence, pos);
+        match.ShouldNotBeNull();
+        sentence.Substring(match.Value.Index, match.Value.Length).ShouldBe(expected);
+    }
 
     [Test]
     public void Find_IsSafeForRegexCharacters() => WordForms.Find("c++", "I write c++ code").ShouldBe((8, 3));

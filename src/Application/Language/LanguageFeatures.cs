@@ -41,6 +41,7 @@ public class LookupWordQueryHandler(
 
     public async ValueTask<WordLookupDto> Handle(LookupWordQuery request, CancellationToken cancellationToken)
     {
+        // Khoá (viết thường) để tra từ điển / so trùng.
         var term = TextNormalizer.Key(request.Term);
 
         DictionaryEntry? entry = null;
@@ -56,6 +57,7 @@ public class LookupWordQueryHandler(
         }
 
         var senses = entry?.Senses.Take(MaxSenses).ToList() ?? [];
+        var display = entry?.Term ?? DisplayForm(request.Term, term);
 
         // Dịch từ + các định nghĩa trong một lần gọi (cache theo từng câu ở Infrastructure).
         string? meaning = null;
@@ -63,7 +65,7 @@ public class LookupWordQueryHandler(
         var translated = false;
         try
         {
-            var texts = new List<string> { term };
+            var texts = new List<string> { display };
             texts.AddRange(senses.Select(s => s.Definition));
             var result = await translator.TranslateAsync(texts, LanguageCodes.English, LanguageCodes.Vietnamese, cancellationToken);
             meaning = result[0];
@@ -83,7 +85,7 @@ public class LookupWordQueryHandler(
             .FirstOrDefaultAsync(cancellationToken);
 
         return new WordLookupDto(
-            Term: entry?.Term ?? term,
+            Term: display,
             Ipa: entry?.Ipa,
             AudioUrl: entry?.AudioUrl,
             Meaning: meaning,
@@ -93,6 +95,16 @@ public class LookupWordQueryHandler(
             ExistingWordId: existingId,
             FoundInDictionary: entry is not null,
             Translated: translated);
+    }
+
+    /// <summary>
+    /// Dạng hiển thị khi từ điển không có từ: giữ chữ hoa nếu có chữ hoa sau ký tự đầu ("NASA", "iPhone", "New York");
+    /// chỉ hoa chữ đầu ("Resilient" — bàn phím điện thoại tự viết hoa) thì dùng chữ thường.
+    /// </summary>
+    public static string DisplayForm(string input, string key)
+    {
+        var collapsed = string.Join(' ', input.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        return collapsed.Skip(1).Any(char.IsUpper) ? collapsed : key;
     }
 }
 

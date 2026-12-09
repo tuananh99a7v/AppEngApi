@@ -1,4 +1,6 @@
+using System.Net;
 using AppEng.Application.Common.Interfaces;
+using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -29,14 +31,16 @@ public static class LanguageServiceRegistration
         {
             c.BaseAddress = new Uri(EnsureSlash(settings.Dictionary.BaseUrl));
             c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-        });
+        }).UseLanguageResilience();
         services.AddScoped<IDictionaryProvider>(sp => Is(settings.Dictionary.Provider, TranslationProviders.FreeDictionary)
             ? new CachedDictionaryProvider(sp.GetRequiredService<FreeDictionaryProvider>(), sp.GetRequiredService<LookupCacheStore>(), TranslationProviders.FreeDictionary)
             : new DisabledLanguageService("dictionary"));
 
         // Dịch
-        services.AddHttpClient<GoogleTranslationProvider>(c => c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent));
-        services.AddHttpClient<MyMemoryTranslationProvider>(c => c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent));
+        services.AddHttpClient<GoogleTranslationProvider>(c => c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent))
+            .UseLanguageResilience();
+        services.AddHttpClient<MyMemoryTranslationProvider>(c => c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent))
+            .UseLanguageResilience();
         services.AddScoped<ITranslationProvider>(sp =>
         {
             var provider = settings.Translation.Provider;
@@ -54,12 +58,36 @@ public static class LanguageServiceRegistration
         {
             c.BaseAddress = new Uri(EnsureSlash(settings.Grammar.BaseUrl));
             c.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-        });
+        }).UseLanguageResilience();
         services.AddScoped<IGrammarChecker>(sp => Is(settings.Grammar.Provider, TranslationProviders.LanguageTool)
             ? sp.GetRequiredService<LanguageToolGrammarChecker>()
             : new DisabledLanguageService("grammar"));
 
         services.AddHostedService<LanguageStartupReport>();
+    }
+
+    /// <summary>
+    /// Thay resilience mặc định (ServiceDefaults: retry 3 lần, tôn trọng Retry-After, tổng 30 giây) bằng cấu hình
+    /// "thất bại nhanh": người dùng đang chờ trên màn hình, và retry khi bị 429 chỉ làm cạn hạn mức thêm.
+    /// Retry tối đa 1 lần cho lỗi tạm thời (5xx, timeout, mất kết nối), không retry 429; tổng tối đa 12 giây.
+    /// </summary>
+    private static void UseLanguageResilience(this IHttpClientBuilder builder)
+    {
+        // API còn gắn nhãn thử nghiệm nhưng là cách chính thức để bỏ handler mặc định của ConfigureHttpClientDefaults.
+#pragma warning disable EXTEXP0001
+        builder.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+        builder.AddStandardResilienceHandler(o =>
+        {
+            o.Retry.MaxRetryAttempts = 1;
+            o.Retry.Delay = TimeSpan.FromMilliseconds(300);
+            o.Retry.ShouldHandle = args => ValueTask.FromResult(
+                args.Outcome.Result?.StatusCode != HttpStatusCode.TooManyRequests
+                && HttpClientResiliencePredicates.IsTransient(args.Outcome));
+            o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(5);
+            o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(12);
+            o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
+        });
     }
 
     private static bool Is(string? value, string provider) => string.Equals(value, provider, StringComparison.OrdinalIgnoreCase);

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using AppEng.Domain.Enums;
 
 namespace AppEng.Domain.Language;
 
@@ -86,66 +87,114 @@ public static class WordForms
 
     private const string Vowels = "aeiou";
 
-    /// <summary>Các dạng có thể gặp của một từ đơn (đã viết thường), gồm chính nó.</summary>
-    public static IReadOnlySet<string> FormsOf(string word)
+    /// <summary>
+    /// Các dạng có thể gặp của một từ đơn (đã viết thường), gồm chính nó. Chỉ sinh hậu tố hợp với
+    /// <paramref name="partOfSpeech"/> (danh từ: số nhiều; động từ: -s/-ed/-ing; tính từ: -er/-est/-ly);
+    /// không rõ loại từ thì sinh tất cả. Từ gốc ≤ 2 chữ ("be", "go") chỉ dùng bảng bất quy tắc + "-s"
+    /// để tránh khớp nhầm ("be" → "best", "bed").
+    /// </summary>
+    public static IReadOnlySet<string> FormsOf(string word, PartOfSpeech partOfSpeech = PartOfSpeech.Other)
     {
         var w = word.Trim().ToLowerInvariant();
         var forms = new HashSet<string> { w };
         if (w.Length == 0) return forms;
 
-        if (Irregular.TryGetValue(w, out var irregular)) forms.UnionWith(irregular);
-
-        // -s / -es
-        if (w.EndsWith('y') && w.Length > 1 && !Vowels.Contains(w[^2])) forms.Add(w[..^1] + "ies");
-        else if (w.EndsWith('s') || w.EndsWith('x') || w.EndsWith('z') || w.EndsWith("ch") || w.EndsWith("sh") || w.EndsWith('o')) forms.Add(w + "es");
-        forms.Add(w + "s");
-
-        // -ed / -ing / -er / -est
-        if (w.EndsWith('e'))
+        // Từ bất quy tắc: bảng đã liệt kê đủ các dạng, không ghép thêm quy tắc thường ("see" ↛ "seed").
+        if (Irregular.TryGetValue(w, out var irregular))
         {
-            forms.Add(w + "d");
-            forms.Add(w + "r");
-            forms.Add(w + "st");
-            forms.Add(w.EndsWith("ee") ? w + "ing" : w[..^1] + "ing");
-            if (w.EndsWith("ie")) forms.Add(w[..^2] + "ying");
+            forms.UnionWith(irregular);
+            return forms;
         }
-        else if (w.EndsWith('y') && w.Length > 1 && !Vowels.Contains(w[^2]))
+
+        var (plural, verb, adjective) = partOfSpeech switch
         {
-            var stem = w[..^1];
-            forms.UnionWith([stem + "ied", stem + "ier", stem + "iest", stem + "ily", w + "ing"]);
+            PartOfSpeech.Noun => (true, false, false),
+            PartOfSpeech.Verb or PartOfSpeech.PhrasalVerb => (true, true, false), // -s ngôi thứ ba
+            PartOfSpeech.Adjective => (false, false, true),
+            PartOfSpeech.Adverb or PartOfSpeech.Pronoun or PartOfSpeech.Preposition
+                or PartOfSpeech.Conjunction or PartOfSpeech.Interjection => (false, false, false),
+            _ => (true, true, true),
+        };
+
+        var consonantY = w.EndsWith('y') && w.Length > 1 && !Vowels.Contains(w[^2]);
+
+        if (plural)
+        {
+            if (consonantY) forms.Add(w[..^1] + "ies");
+            else if (w.EndsWith('s') || w.EndsWith('x') || w.EndsWith('z') || w.EndsWith("ch") || w.EndsWith("sh") || w.EndsWith('o')) forms.Add(w + "es");
+            forms.Add(w + "s");
         }
-        else
+
+        if (w.Length <= 2) return forms;
+
+        if (verb)
         {
-            forms.UnionWith([w + "ed", w + "ing", w + "er", w + "est", w + "ly"]);
-            if (IsCvc(w))
+            if (w.EndsWith('e'))
             {
-                var doubled = w + w[^1];
-                forms.UnionWith([doubled + "ed", doubled + "ing", doubled + "er", doubled + "est"]);
+                forms.Add(w + "d");
+                forms.Add(w.EndsWith("ee") ? w + "ing" : w[..^1] + "ing");
+                if (w.EndsWith("ie")) forms.Add(w[..^2] + "ying");
+            }
+            else if (consonantY)
+            {
+                forms.UnionWith([w[..^1] + "ied", w + "ing"]);
+            }
+            else
+            {
+                forms.UnionWith([w + "ed", w + "ing"]);
+                if (IsCvc(w)) forms.UnionWith([w + w[^1] + "ed", w + w[^1] + "ing"]);
             }
         }
 
-        if (w.EndsWith("le") && w.Length > 2) forms.Add(w[..^1] + "y"); // simple → simply
+        if (adjective)
+        {
+            if (w.EndsWith('e'))
+            {
+                forms.UnionWith([w + "r", w + "st"]);
+                if (w.EndsWith("le")) forms.Add(w[..^1] + "y"); // simple → simply
+            }
+            else if (consonantY)
+            {
+                forms.UnionWith([w[..^1] + "ier", w[..^1] + "iest", w[..^1] + "ily"]);
+            }
+            else
+            {
+                forms.UnionWith([w + "er", w + "est", w + "ly"]);
+                if (IsCvc(w)) forms.UnionWith([w + w[^1] + "er", w + w[^1] + "est"]);
+            }
+        }
+
         return forms;
     }
 
     /// <summary>
-    /// Tìm lần xuất hiện đầu tiên của <paramref name="term"/> trong câu. Cụm nhiều từ: chỉ từ đầu được biến đổi
-    /// ("give up" khớp "gave up", "giving up").
+    /// Tìm <paramref name="term"/> trong câu: ưu tiên đúng dạng gốc, không có mới tìm dạng biến đổi
+    /// (theo <paramref name="partOfSpeech"/>). Cụm nhiều từ: chỉ từ đầu được biến đổi ("give up" khớp "gave up").
     /// </summary>
-    public static (int Index, int Length)? Find(string term, string sentence)
+    public static (int Index, int Length)? Find(string term, string sentence, PartOfSpeech partOfSpeech = PartOfSpeech.Other)
     {
         var parts = term.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length == 0 || string.IsNullOrWhiteSpace(sentence)) return null;
 
-        var first = string.Join('|', FormsOf(parts[0]).OrderByDescending(f => f.Length).Select(Regex.Escape));
+        var head = parts[0].ToLowerInvariant();
+        return Match(sentence, [head], parts)
+               ?? Match(sentence, FormsOf(parts[0], partOfSpeech).Where(f => f != head), parts);
+    }
+
+    private static (int Index, int Length)? Match(string sentence, IEnumerable<string> firstWordForms, string[] parts)
+    {
+        var alternatives = firstWordForms.OrderByDescending(f => f.Length).Select(Regex.Escape).ToList();
+        if (alternatives.Count == 0) return null;
+
         var rest = string.Concat(parts.Skip(1).Select(p => @"\s+" + Regex.Escape(p)));
-        var pattern = $@"(?<![\p{{L}}'])(?:{first}){rest}(?![\p{{L}}])";
+        var pattern = $@"(?<![\p{{L}}'])(?:{string.Join('|', alternatives)}){rest}(?![\p{{L}}])";
 
         var match = Regex.Match(sentence, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(200));
         return match.Success ? (match.Index, match.Length) : null;
     }
 
-    public static bool Contains(string term, string sentence) => Find(term, sentence) is not null;
+    public static bool Contains(string term, string sentence, PartOfSpeech partOfSpeech = PartOfSpeech.Other)
+        => Find(term, sentence, partOfSpeech) is not null;
 
     // phụ âm-nguyên âm-phụ âm ở cuối, từ ngắn (stop → stopped). Bỏ qua w/x/y cuối.
     private static bool IsCvc(string w)
