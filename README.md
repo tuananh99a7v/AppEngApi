@@ -6,6 +6,8 @@ thống kê / streak, tra từ điển, dịch, kiểm tra ngữ pháp và bài 
 Khởi tạo từ [Clean.Architecture.Solution.Template](https://github.com/jasontaylordev/CleanArchitecture) 11.0.0 (Web API only, PostgreSQL),
 đã thay MediatR/AutoMapper bằng thư viện miễn phí và bỏ phần Todo mẫu.
 
+> Quyết định đã chốt, bẫy kỹ thuật và môi trường: [docs/project-notes.md](docs/project-notes.md). Hướng dẫn cho Claude / agent: [CLAUDE.md](CLAUDE.md), [AGENTS.md](AGENTS.md).
+
 ## Tech stack
 
 - **.NET 10**, ASP.NET Core minimal API (endpoint groups), OpenAPI + Scalar (`/scalar`)
@@ -140,7 +142,7 @@ dotnet test tests/Domain.UnitTests        # 62 test: SM-2, lịch ngày học, c
 dotnet test tests/Application.UnitTests   # 40 test: streak, phân quyền, JWT, log che dữ liệu nhạy cảm, provider (HTTP giả), chấm điểm
 ```
 
-Ngoài ra đã kiểm thử end-to-end trên API thật + PostgreSQL: 51 case từ vựng (cách ly dữ liệu giữa user, chống trùng, tìm không dấu,
+Script E2E trên API thật + PostgreSQL nằm ở `tests/e2e/` (cách chạy: [docs/project-notes.md](docs/project-notes.md#4-kiểm-thử)): 51 case từ vựng (cách ly dữ liệu giữa user, chống trùng, tìm không dấu,
 giới hạn từ mới, review idempotent, streak), 44 case auth / phân quyền, 34 case tra từ / ngữ pháp / bài tập với dịch vụ thật.
 `Application.FunctionalTests` và `Infrastructure.IntegrationTests` của template cần Aspire + Docker nên hiện chưa chạy trong quy trình này.
 
