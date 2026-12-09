@@ -70,6 +70,30 @@ Tài liệu đầy đủ: `/scalar`. Enum trong JSON và query string dạng cam
 | GET | `/api/Stats/summary`, `/api/Stats/daily?from=&to=` | Streak, số từ theo trạng thái, số liệu từng ngày |
 | GET/PUT | `/api/Settings` | |
 | POST | `/api/Auth/register` | Cần `inviteCode` nếu server cấu hình `Registration:InviteCode` |
+| GET | `/api/Language/lookup?term=` | Từ điển + nghĩa tiếng Việt gợi ý + `existingWordId` nếu đã có trong kho |
+| POST | `/api/Language/translate` | `{ text, from, to }` — chỉ `en`/`vi` |
+| POST | `/api/Language/grammar` | `{ text }` ⇒ danh sách lỗi (`offset`, `length`, `message`, `replacements`, `kind`) |
+| GET | `/api/Practice/exercises?type=cloze\|sentence\|translation&count=` | Bài tập tạo từ kho từ (ưu tiên từ đã bắt đầu học) |
+| POST | `/api/Practice/sentence/check`, `/api/Practice/translation/check` | Chấm đặt câu / bài dịch, điểm 0–100 |
+
+## Tra từ, ngữ pháp, bài tập (dịch vụ ngoài)
+
+Mỗi dịch vụ là một interface ở Application, cài đặt ở `Infrastructure/Language`, chọn qua cấu hình `Language:*`
+⇒ đổi nhà cung cấp không ảnh hưởng handler, API hay app.
+
+| Interface | Nhà cung cấp | Ghi chú |
+|---|---|---|
+| `IDictionaryProvider` | Free Dictionary (dictionaryapi.dev) | Miễn phí. Một số từ không có IPA / ví dụ |
+| `ITranslationProvider` | Google Cloud Translation (prod), MyMemory (dev) | Cache từng câu trong bảng `LookupCache` (30 ngày) |
+| `IGrammarChecker` | LanguageTool | Kiểm tra theo luật: bỏ sót một số lỗi (chia động từ theo danh từ chủ ngữ, thiếu mạo từ) — app có ghi chú cho người dùng |
+
+- Dịch vụ lỗi / hết hạn mức / chưa cấu hình ⇒ `503` (`notConfigured: true` khi thiếu cấu hình); log mức Warning.
+- Tra từ vẫn trả dữ liệu từ điển nếu chỉ phần dịch lỗi (`translated: false`).
+- Giới hạn mỗi user `Language:RequestsPerMinute` (mặc định 30/phút) ⇒ `429`.
+- Quyền `Language.Use` (Learner, ContentEditor có sẵn).
+- Chấm điểm: điền từ chấm trên app (đúng 100, sai 1 ký tự 70, đúng từ gốc sai dạng 50); đặt câu = có dùng từ (nhận cả dạng chia/số nhiều) và trừ điểm theo lỗi;
+  dịch = độ trùng từ với câu gốc (F1) trừ một nửa mức phạt lỗi — **không đánh giá nghĩa**, câu diễn đạt khác vẫn có thể điểm thấp.
+- Muốn chấm theo nghĩa / giải thích lỗi tốt hơn: thêm một `IGrammarChecker` / bộ chấm dùng AI, không cần đổi app.
 
 ## Kiểm thử
 
@@ -78,11 +102,14 @@ Tài liệu đầy đủ: `/scalar`. Enum trong JSON và query string dạng cam
 | Backend unit (Domain + Application) | SM-2, lịch ngày học, chuẩn hoá chuỗi tiếng Việt, streak, phân quyền, JWT |
 | Backend E2E (API thật + PostgreSQL) | 51 case từ vựng (cách ly dữ liệu giữa 2 user, chống trùng, tìm không dấu, giới hạn từ mới, idempotent review, streak...) + 44 case auth/phân quyền |
 | Flutter unit | AnswerGrader, ReviewSessionCubit (Quên quay lại phiên, retry cùng clientReviewId, chế độ trắc nghiệm thiếu phương án), WordsListCubit (bỏ kết quả tìm kiếm cũ), AuthInterceptor |
-| Chạy thật trên emulator | Đăng nhập, ôn 3 kiểu, tìm không dấu, thêm từ, thống kê, cài đặt |
+| Chạy thật trên emulator | Đăng nhập, ôn 3 kiểu, tìm không dấu, thêm từ, thống kê, cài đặt; tra từ → lưu, tự điền, kiểm tra ngữ pháp + áp gợi ý + dịch lời giải thích, 3 kiểu bài tập |
+| Tra từ / bài tập | Unit: WordForms, TextSimilarity, provider (HTTP giả), chấm điểm. E2E 34 case với dịch vụ thật (MyMemory + LanguageTool + Free Dictionary), 503 khi thiếu key Google, 429 khi vượt giới hạn |
 
 ## Việc còn mở
 
-- Nhắc ôn (local notification), tự điền từ từ điển, export CSV — v1.1.
+- Nhắc ôn (local notification), export CSV — v1.1.
+- Phát file audio phát âm từ từ điển (đang dùng TTS trên máy; `audioUrl` đã được lưu).
+- Bảng `LookupCache` chưa có job dọn bản ghi hết hạn (bản ghi hết hạn bị bỏ qua và ghi đè khi tra lại).
 - Cache quyền nằm trong RAM: chạy nhiều instance cần Redis.
 - Chưa có job dọn refresh token hết hạn.
 - Đổi tên app ("App Core").

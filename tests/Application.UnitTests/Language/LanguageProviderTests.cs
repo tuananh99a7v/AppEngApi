@@ -95,14 +95,14 @@ public class LanguageProviderTests
         var http = new FakeHttp(req =>
         {
             var q = Uri.UnescapeDataString(req.RequestUri!.Query);
-            var text = q.Contains("q=one") ? "m&#7897;t" : "hai";
+            var text = q.Contains("q=one") ? "m&#7897;t" : "hai , ba .";
             return FakeHttp.Json($$"""{"responseData":{"translatedText":"{{text}}"},"responseStatus":200}""");
         });
         var provider = new MyMemoryTranslationProvider(http.Client(), Options());
 
         var result = await provider.TranslateAsync(["one", "two"], "en", "vi", CancellationToken.None);
 
-        result.ShouldBe(["một", "hai"]);
+        result.ShouldBe(["một", "hai, ba."]);
         http.Requests.ShouldAllBe(r => r.Request.RequestUri!.Query.Contains("langpair=en%7Cvi") || r.Request.RequestUri!.Query.Contains("langpair=en|vi"));
     }
 

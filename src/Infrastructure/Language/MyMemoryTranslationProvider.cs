@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AppEng.Application.Common.Exceptions;
 using AppEng.Application.Common.Interfaces;
 using Microsoft.Extensions.Options;
@@ -11,7 +12,7 @@ namespace AppEng.Infrastructure.Language;
 /// https://mymemory.translated.net — miễn phí, không cần key (có hạn mức theo ngày).
 /// Dùng cho môi trường dev / dự phòng khi chưa có key Google.
 /// </summary>
-public class MyMemoryTranslationProvider(HttpClient http, IOptions<LanguageOptions> options) : ITranslationProvider
+public partial class MyMemoryTranslationProvider(HttpClient http, IOptions<LanguageOptions> options) : ITranslationProvider
 {
     private const string Service = "translation";
     private const int MaxParallel = 4;
@@ -50,8 +51,15 @@ public class MyMemoryTranslationProvider(HttpClient http, IOptions<LanguageOptio
         if (status != 200 || string.IsNullOrWhiteSpace(body?.ResponseData?.TranslatedText))
             throw new ExternalServiceException(Service, ExternalCall.Describe(Service, status == 429 ? HttpStatusCode.TooManyRequests : (HttpStatusCode)Math.Max(status, 500)));
 
-        return WebUtility.HtmlDecode(body.ResponseData.TranslatedText).Trim();
+        return Clean(body.ResponseData.TranslatedText);
     }
+
+    /// <summary>Giải mã HTML entity và bỏ khoảng trắng thừa trước dấu câu ("chăm chỉ , siêng năng" → "chăm chỉ, siêng năng").</summary>
+    internal static string Clean(string text)
+        => SpaceBeforePunctuation().Replace(WebUtility.HtmlDecode(text), "$1").Trim();
+
+    [GeneratedRegex(@"\s+([,.;:!?])")]
+    private static partial Regex SpaceBeforePunctuation();
 
     internal record Response(ResponseData? ResponseData, JsonElement ResponseStatus);
 

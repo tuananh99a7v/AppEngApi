@@ -52,6 +52,19 @@ hoặc thêm vào `web.config` của site (file này chỉ nằm trên server, k
 | `Jwt__SigningKey` | Chuỗi ngẫu nhiên ≥ 32 byte. Tạo bằng PowerShell: `$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)` |
 | `Registration__InviteCode` | Mã mời gửi cho người dùng. Để trống ⇒ **đóng đăng ký** |
 | `Bootstrap__AdminEmail` | Email sẽ được cấp quyền Administrator (xem bước 6) |
+| `Language__Translation__GoogleApiKey` | API key Google Cloud Translation (xem dưới). Thiếu key ⇒ chức năng dịch báo 503, tra từ vẫn có dữ liệu từ điển |
+
+**Google Cloud Translation:** Google Cloud Console → tạo project → bật *Cloud Translation API* → gắn billing
+(có hạn mức miễn phí hằng tháng) → *APIs & Services → Credentials → Create API key* → **Restrict key**:
+chỉ cho *Cloud Translation API* và chỉ IP public của VPS. Nên đặt thêm cảnh báo ngân sách (Budget alert) cho project.
+
+Đổi nhà cung cấp không cần sửa code, chỉ đổi biến môi trường:
+
+| Biến | Giá trị |
+|---|---|
+| `Language__Translation__Provider` | `Google` (mặc định) · `MyMemory` (miễn phí, không cần key, hạn mức thấp) · `None` (tắt) |
+| `Language__Grammar__BaseUrl` | Mặc định API công khai LanguageTool (~20 request/phút). Tự host LanguageTool trên server (Java) rồi trỏ tới `http://localhost:8081/v2/` để bỏ giới hạn |
+| `Language__RequestsPerMinute` | Giới hạn mỗi user cho các API tra từ / dịch / ngữ pháp / bài tập (mặc định 30) |
 
 Đổi `Jwt__SigningKey` sẽ đăng xuất mọi người (access token cũ hết hiệu lực; refresh token vẫn dùng được để lấy token mới).
 
