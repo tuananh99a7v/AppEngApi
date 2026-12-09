@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Accepted — nay dùng Mediator.Abstractions (martinothamar/Mediator) thay MediatR.Contracts (giấy phép thương mại); lập luận giữ nguyên.
 
 ## Date
 
