@@ -24,6 +24,10 @@ public static class DependencyInjection
         builder.Services.Configure<ApiBehaviorOptions>(options =>
             options.SuppressModelStateInvalidFilter = true);
 
+        // Enum trong JSON dạng chuỗi camelCase ("noun", "good", "flashcard"...).
+        builder.Services.ConfigureHttpJsonOptions(options =>
+            options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(System.Text.Json.JsonNamingPolicy.CamelCase)));
+
         builder.Services.AddEndpointsApiExplorer();
 
         builder.Services.AddOpenApi(options =>

@@ -10,6 +10,9 @@ public static class DependencyInjection
     {
         builder.Services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
 
+        // Thuật toán lặp lại ngắt quãng (thay bằng FSRS ở đây khi cần).
+        builder.Services.AddSingleton<AppEng.Domain.Scheduling.ISchedulingAlgorithm, AppEng.Domain.Scheduling.Sm2Scheduler>();
+
         // Mediator (martinothamar/Mediator, MIT) — handler được source generator đăng ký lúc build.
         builder.Services.AddMediator(options =>
         {

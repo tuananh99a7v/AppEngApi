@@ -1,139 +1,58 @@
-﻿# For more info on HTTP files go to https://aka.ms/vs/httpfile
-@Web_HostAddress = https://localhost:7246
+# Gọi thử API ngay trong VS Code (REST Client) / Visual Studio. Tài liệu đầy đủ: http://localhost:5190/scalar
+@Web_HostAddress = http://localhost:5190
 
 @Email=administrator@localhost
 @Password=Administrator1!
-@BearerToken=<YourToken>
+@BearerToken=<accessToken từ Login>
 
-# POST Users Register
-POST {{Web_HostAddress}}/api/Users/Register
+### Đăng nhập
+POST {{Web_HostAddress}}/api/Auth/login
 Content-Type: application/json
 
-{
-  "email": "{{Email}}",
-  "password": "{{Password}}"
-}
+{ "email": "{{Email}}", "password": "{{Password}}" }
 
-###
-
-# POST Users Login
-POST {{Web_HostAddress}}/api/Users/Login
+### Đăng ký (cần mã mời nếu server cấu hình Registration:InviteCode)
+POST {{Web_HostAddress}}/api/Auth/register
 Content-Type: application/json
 
-{
-  "email": "{{Email}}",
-  "password": "{{Password}}"
-}
+{ "email": "learner@example.com", "password": "Learner#Pass123", "inviteCode": "appeng-dev-invite" }
 
-###
-
-# POST Users Refresh
-POST {{Web_HostAddress}}/api/Users/Refresh
+### Thêm từ
+POST {{Web_HostAddress}}/api/Words
 Authorization: Bearer {{BearerToken}}
 Content-Type: application/json
 
 {
-  "refreshToken": ""
+  "term": "resilient",
+  "meaning": "kiên cường, mau phục hồi",
+  "partOfSpeech": "adjective",
+  "ipa": "/rɪˈzɪl.i.ənt/",
+  "examples": [{ "text": "Children are very resilient.", "translation": "Trẻ em rất kiên cường." }],
+  "tags": ["IELTS"]
 }
 
-###
-
-# GET WeatherForecast
-GET {{Web_HostAddress}}/api/WeatherForecasts
+### Danh sách từ (tìm không dấu, lọc tag / trạng thái)
+GET {{Web_HostAddress}}/api/Words?search=kien%20cuong&status=new&page=1&pageSize=20
 Authorization: Bearer {{BearerToken}}
 
-###
-
-# GET TodoLists
-GET {{Web_HostAddress}}/api/TodoLists
+### Danh sách ôn hôm nay (mode: flashcard | choice | typing | dictation)
+GET {{Web_HostAddress}}/api/Reviews/queue?limit=20&mode=flashcard
 Authorization: Bearer {{BearerToken}}
 
-###
-
-# POST TodoLists
-POST {{Web_HostAddress}}/api/TodoLists
+### Ghi kết quả ôn (rating: again | hard | good | easy)
+POST {{Web_HostAddress}}/api/Reviews
 Authorization: Bearer {{BearerToken}}
 Content-Type: application/json
 
-// CreateTodoListCommand
-{
-  "Title": "Backlog"
-}
+{ "clientReviewId": "00000000-0000-0000-0000-000000000001", "cardId": "<cardId>", "rating": "good", "mode": "flashcard", "durationMs": 4000 }
 
-###
+### Thống kê
+GET {{Web_HostAddress}}/api/Stats/summary
+Authorization: Bearer {{BearerToken}}
 
-# PUT TodoLists
-PUT {{Web_HostAddress}}/api/TodoLists/1
+### Cấu hình học
+PUT {{Web_HostAddress}}/api/Settings
 Authorization: Bearer {{BearerToken}}
 Content-Type: application/json
 
-// UpdateTodoListCommand
-{
-  "Id": 1,
-  "Title": "Product Backlog"
-}
-
-###
-
-# DELETE TodoLists
-DELETE {{Web_HostAddress}}/api/TodoLists/1
-Authorization: Bearer {{BearerToken}}
-
-###
-
-# GET TodoItems
-@PageNumber = 1
-@PageSize = 10
-GET {{Web_HostAddress}}/api/TodoItems?ListId=1&PageNumber={{PageNumber}}&PageSize={{PageSize}}
-
-Authorization: Bearer {{BearerToken}}
-
-###
-
-# POST TodoItems
-POST {{Web_HostAddress}}/api/TodoItems
-Authorization: Bearer {{BearerToken}}
-Content-Type: application/json
-
-// CreateTodoItemCommand
-{
-  "ListId": 1,
-  "Title": "Eat a burrito 🌯"
-}
-
-###
-
-#PUT TodoItems UpdateItemDetails
-PUT {{Web_HostAddress}}/api/TodoItems/UpdateItemDetails?Id=1
-Authorization: Bearer {{BearerToken}}
-Content-Type: application/json
-
-// UpdateTodoItemDetailCommand
-{
-  "Id": 1,
-  "ListId": 1,
-  "Priority": 3,
-  "Note": "This is a good idea!"
-}
-
-###
-
-# PUT TodoItems
-PUT {{Web_HostAddress}}/api/TodoItems/1
-Authorization: Bearer {{BearerToken}}
-Content-Type: application/json
-
-// UpdateTodoItemCommand
-{
-  "Id": 1,
-  "Title": "Eat a yummy burrito 🌯",
-  "Done": true
-}
-
-###
-
-# DELETE TodoItem
-DELETE {{Web_HostAddress}}/api/TodoItems/1
-Authorization: Bearer {{BearerToken}}
-
-###
+{ "timeZone": "Asia/Ho_Chi_Minh", "dayStartHour": 4, "newCardsPerDay": 10, "maxReviewsPerDay": 200, "reminderTime": "20:30:00" }

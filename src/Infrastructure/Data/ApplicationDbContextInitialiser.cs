@@ -1,10 +1,9 @@
 using AppEng.Domain.Constants;
-using AppEng.Domain.Entities;
-using AppEng.Domain.ValueObjects;
 using AppEng.Infrastructure.Identity;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -42,21 +41,20 @@ public class ApplicationDbContextInitialiser
     /// <summary>Permission mặc định khi role được tạo lần đầu. Sau đó admin tự chỉnh qua API.</summary>
     private static readonly Dictionary<string, string[]> DefaultRolePermissions = new()
     {
-        [Roles.ContentEditor] =
-        [
-            Permissions.Vocabulary.View, Permissions.Vocabulary.Create, Permissions.Vocabulary.Update, Permissions.Vocabulary.Delete,
-            Permissions.Lessons.View, Permissions.Lessons.Create, Permissions.Lessons.Update, Permissions.Lessons.Delete,
-        ],
-        [Roles.Learner] = [Permissions.Vocabulary.View, Permissions.Lessons.View],
+        // Mỗi người tự quản lý kho từ của mình nên Learner có đủ quyền trên từ vựng (dữ liệu luôn lọc theo user).
+        [Roles.ContentEditor] = [Permissions.Vocabulary.View, Permissions.Vocabulary.Create, Permissions.Vocabulary.Update, Permissions.Vocabulary.Delete],
+        [Roles.Learner] = [Permissions.Vocabulary.View, Permissions.Vocabulary.Create, Permissions.Vocabulary.Update, Permissions.Vocabulary.Delete],
     };
 
     private readonly ILogger<ApplicationDbContextInitialiser> _logger;
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly RoleManager<IdentityRole> _roleManager;
+    private readonly IConfiguration _configuration;
 
-    public ApplicationDbContextInitialiser(ILogger<ApplicationDbContextInitialiser> logger, ApplicationDbContext context, UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager)
+    public ApplicationDbContextInitialiser(ILogger<ApplicationDbContextInitialiser> logger, ApplicationDbContext context, UserManager<ApplicationUser> userManager, RoleManager<IdentityRole> roleManager, IConfiguration configuration)
     {
+        _configuration = configuration;
         _logger = logger;
         _context = context;
         _userManager = userManager;
@@ -119,6 +117,30 @@ public class ApplicationDbContextInitialiser
             await _context.SaveChangesAsync();
             _logger.LogInformation("Removed {Count} stale permission claims", stale.Count);
         }
+
+        await BootstrapAdministratorAsync();
+    }
+
+    /// <summary>
+    /// Production chưa có admin nào: cấp role Administrator cho user có email <c>Bootstrap:AdminEmail</c>
+    /// (user phải tự đăng ký trước). Đã có admin thì bỏ qua.
+    /// </summary>
+    private async Task BootstrapAdministratorAsync()
+    {
+        var email = _configuration["Bootstrap:AdminEmail"];
+        if (string.IsNullOrWhiteSpace(email)) return;
+
+        if ((await _userManager.GetUsersInRoleAsync(Roles.Administrator)).Count > 0) return;
+
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is null)
+        {
+            _logger.LogWarning("Bootstrap admin {Email} not found — register that account first", email);
+            return;
+        }
+
+        await _userManager.AddToRoleAsync(user, Roles.Administrator);
+        _logger.LogInformation("Granted Administrator to bootstrap user {Email}", email);
     }
 
     public async Task SeedDevelopmentDataAsync()
@@ -132,25 +154,6 @@ public class ApplicationDbContextInitialiser
             {
                 await _userManager.CreateAsync(administrator, "Administrator1!");
                 await _userManager.AddToRolesAsync(administrator, [Roles.Administrator]);
-            }
-
-            // Default data
-            if (!_context.TodoLists.Any())
-            {
-                _context.TodoLists.Add(new TodoList
-                {
-                    Title = "Tasks",
-                    Colour = Colour.Green,
-                    Items =
-                    {
-                        new TodoItem { Title = "Make a todo list 📃" },
-                        new TodoItem { Title = "Check off the first item ✅" },
-                        new TodoItem { Title = "Realise you've already done two things on the list! 🤯"},
-                        new TodoItem { Title = "Reward yourself with a nice, long nap 🏆" },
-                    }
-                });
-
-                await _context.SaveChangesAsync();
             }
         }
         catch (Exception ex)

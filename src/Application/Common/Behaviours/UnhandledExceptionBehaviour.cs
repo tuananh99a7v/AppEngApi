@@ -19,6 +19,13 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse> : IPipelineBehavio
         {
             return await next(request, cancellationToken);
         }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            // Lỗi nghiệp vụ dự kiến (dữ liệu sai, không tìm thấy, trùng, không có quyền) → 4xx, không phải sự cố.
+            _logger.LogInformation("AppEng Request: {Name} rejected with {Exception}: {Message}", typeof(TRequest).Name, ex.GetType().Name, ex.Message);
+
+            throw;
+        }
         catch (Exception ex)
         {
             var requestName = typeof(TRequest).Name;
@@ -28,4 +35,11 @@ public class UnhandledExceptionBehaviour<TRequest, TResponse> : IPipelineBehavio
             throw;
         }
     }
+
+    private static bool IsExpected(Exception ex) => ex is
+        Exceptions.ValidationException or
+        Exceptions.ForbiddenAccessException or
+        Exceptions.ConflictException or
+        NotFoundException or
+        UnauthorizedAccessException;
 }

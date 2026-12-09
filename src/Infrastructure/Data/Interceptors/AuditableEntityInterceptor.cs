@@ -37,6 +37,16 @@ public class AuditableEntityInterceptor : SaveChangesInterceptor
     {
         if (context == null) return;
 
+        foreach (var entry in context.ChangeTracker.Entries<ITimestamped>())
+        {
+            if (entry.State is EntityState.Added or EntityState.Modified || entry.HasChangedOwnedEntities())
+            {
+                var now = _dateTime.GetUtcNow();
+                if (entry.State == EntityState.Added) entry.Entity.Created = now;
+                entry.Entity.LastModified = now;
+            }
+        }
+
         foreach (var entry in context.ChangeTracker.Entries<BaseAuditableEntity>())
         {
             if (entry.State is EntityState.Added or EntityState.Modified || entry.HasChangedOwnedEntities())

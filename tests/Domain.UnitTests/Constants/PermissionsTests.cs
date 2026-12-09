@@ -12,7 +12,7 @@ public class PermissionsTests
         Permissions.All.ShouldContain(Permissions.Users.View);
         Permissions.All.ShouldContain(Permissions.Roles.Delete);
         Permissions.All.ShouldContain(Permissions.Vocabulary.Create);
-        Permissions.All.ShouldContain(Permissions.Lessons.Update);
+
         Permissions.All.ShouldNotContain(Permissions.ClaimType);
     }
 

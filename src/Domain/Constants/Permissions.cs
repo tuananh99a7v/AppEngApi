@@ -34,14 +34,6 @@ public static class Permissions
         public const string Delete = "Vocabulary.Delete";
     }
 
-    public static class Lessons
-    {
-        public const string View = "Lessons.View";
-        public const string Create = "Lessons.Create";
-        public const string Update = "Lessons.Update";
-        public const string Delete = "Lessons.Delete";
-    }
-
     private static readonly Lazy<IReadOnlyList<string>> _all = new(() => typeof(Permissions)
         .GetNestedTypes(BindingFlags.Public | BindingFlags.Static)
         .SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static))
